@@ -7,4 +7,4 @@
 //
 // Leave it empty for XAMPP: the app then uses ../backend/api automatically.
 // ------------------------------------------------------------------
-window.AMCK_API_BASE = '';
+window.AMCK_API_BASE = 'https://apartment-management-system-zf6c.onrender.com/api';
