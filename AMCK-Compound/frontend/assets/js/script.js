@@ -1237,7 +1237,7 @@
             if (!vacant) {
               payAction = u.paymentStatus === 'Paid'
                 ? '<button type="button" class="btn btn-sm btn-soft" disabled>Paid</button>'
-                : '<button type="button" class="btn btn-sm btn-primary" data-action="pay">Mark as Paid</button>';
+                : '<button type="button" class="btn btn-sm btn-primary" data-action="pay">' + (u.lastPaidOn ? 'Mark as Paid' : 'Record Advance') + '</button>';
             }
             return '<tr data-id="' + esc(u.id) + '">' +
               '<td><input type="checkbox" class="row-check" aria-label="Select ' + esc(unitLabel(u)) + '"' +
@@ -1959,3 +1959,4 @@
     if (handlers[page]) handlers[page]();
   });
 })();
+Displaying script (4).js.
