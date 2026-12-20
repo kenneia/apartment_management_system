@@ -96,7 +96,10 @@
     return request('POST', 'auth', { email: email }, { action: 'forgot-password' });
   }
   async function resetPassword(email, code, newPassword, confirm) {
-    return request('POST', 'auth', { email: email, code: code, newPassword: newPassword, confirm: confirm }, { action: 'reset-password' });
+    const data = await request('POST', 'auth', { email: email, code: code, newPassword: newPassword, confirm: confirm }, { action: 'reset-password' });
+    // A landlord who is already logged in gets a fresh token and stays logged in.
+    if (data.token) setToken(data.token);
+    return data;
   }
 
   /* ---------- units ---------- */
