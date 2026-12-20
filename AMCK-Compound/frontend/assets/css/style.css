@@ -1149,3 +1149,115 @@ tfoot td {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+
+/* Account dropdown (Change Email, Change Password, Log out) */
+.account-menu {
+  position: relative;
+  margin-left: 10px;
+}
+
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #fff;
+  background: transparent;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.account-btn:hover,
+.account-btn[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.account-avatar {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+}
+
+.account-caret {
+  font-size: 0.7rem;
+}
+
+.account-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  min-width: 200px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.account-list[hidden] {
+  display: none;
+}
+
+.account-list button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.account-list button:hover {
+  background: var(--pink-50);
+}
+
+.account-list .account-danger {
+  color: var(--red);
+}
+
+.account-list hr {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 860px) {
+  .account-menu {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .account-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .account-list {
+    position: static;
+    margin-top: 6px;
+    box-shadow: none;
+  }
+}
+
+/* "Forgot password?" under the current-password field of the Change Password / Change Email windows */
+.field > .link-btn {
+  align-self: flex-end;
+  margin-top: 6px;
+  font-size: 0.82rem;
+}
