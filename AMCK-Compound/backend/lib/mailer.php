@@ -171,7 +171,7 @@ function sendWelcomeFirstPayment(
         . emailDetails([
             ['Unit', emailEsc($unitNumber)],
             ['Amount received', emailEsc(emailMoney($amount))],
-            ['Covered due date', emailEsc(emailDate($coveredDue))],
+            ['Covered date', emailEsc(emailDate($coveredDue))],
             ['Next due date', emailEsc(emailDate($nextDue))],
         ])
         . profileButtonHtml($link)
@@ -230,7 +230,7 @@ function sendReceipt(
         . emailDetails([
             ['Unit', emailEsc($unitNumber)],
             ['Amount', emailEsc(emailMoney($amount))],
-            ['Covered due date', emailEsc(emailDate($coveredDue))],
+            ['Covered date', emailEsc(emailDate($coveredDue))],
             ['Next due date', emailEsc(emailDate($nextDue))],
         ])
         . profileButtonHtml($link)
