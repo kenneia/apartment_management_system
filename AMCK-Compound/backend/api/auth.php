@@ -23,6 +23,18 @@ function checkNewPassword(string $password, string $confirm): void
     }
 }
 
+/** Hides most of the email, for example "ja***@gmail.com". Only ever shown to a logged-in landlord. */
+function maskEmail(string $email): string
+{
+    $at = strrpos($email, '@');
+    if ($at === false || $at < 1) {
+        return '';
+    }
+    $local = substr($email, 0, $at);
+    $keep = min(2, strlen($local));
+    return substr($local, 0, $keep) . str_repeat('*', max(3, strlen($local) - $keep)) . substr($email, $at);
+}
+
 function tokenResponse(array $landlord): array
 {
     return [
@@ -218,6 +230,15 @@ if ($action === 'forgot-password') {
     $generic = ['message' => 'If that is the saved landlord email, a 6-digit code has been sent. It expires in 10 minutes.'];
 
     $landlord = authLandlord($pdo);
+    // A landlord who is already logged in (Change Password / Change Email) does not need to type the email:
+    // the code goes to the email saved for this account, and they stay logged in.
+    $loggedIn = $landlord !== null && authCheckToken($pdo);
+    if ($loggedIn) {
+        if ($email === '') {
+            $email = (string)$landlord['email'];
+        }
+        $generic['emailHint'] = maskEmail((string)$landlord['email']);
+    }
     if ($landlord !== null && $email !== '' && strcasecmp($email, (string)$landlord['email']) === 0) {
         // Do not send more than one code per minute.
         $sentRecently = !empty($landlord['reset_expires_at'])
@@ -251,6 +272,11 @@ if ($action === 'reset-password') {
     checkNewPassword($new, $confirm);
 
     $landlord = authLandlord($pdo);
+    // Already logged in (Change Password / Change Email): no need to type the email, and the session continues.
+    $loggedIn = $landlord !== null && authCheckToken($pdo);
+    if ($loggedIn && $email === '') {
+        $email = (string)$landlord['email'];
+    }
     if (
         $landlord === null
         || $email === ''
@@ -281,11 +307,20 @@ if ($action === 'reset-password') {
         'UPDATE landlord SET password_hash = :h, token_secret = :s, reset_code_hash = NULL, '
         . 'reset_expires_at = NULL, reset_attempts = 0, failed_logins = 0, locked_until = NULL WHERE id = :id'
     );
+    $newSecret = bin2hex(random_bytes(32));
     $upd->execute([
         'h' => password_hash($new, PASSWORD_DEFAULT),
-        's' => bin2hex(random_bytes(32)),
+        's' => $newSecret,
         'id' => $landlord['id'],
     ]);
+
+    if ($loggedIn) {
+        // The landlord was logged in: give this browser a fresh token so they are NOT logged out.
+        $landlord['token_secret'] = $newSecret;
+        $response = tokenResponse($landlord);
+        $response['message'] = 'Password has been reset.';
+        sendJson($response);
+    }
     sendJson(['message' => 'Password has been reset. You can now log in.']);
 }
 
