@@ -23,28 +23,33 @@ Use two tenants with real email addresses you can open (for the email tests).
 ## T3 - Due date logic
 | # | Steps | Expected | Result |
 |---|---|---|---|
-| 3.1 | Add Tenant, choose vacant unit 101 | Due day field (1-31) is shown and required |  |
-| 3.2 | Add Sophia with day `5` | Unit becomes Occupied; due date is the next 5th |  |
-| 3.3 | Add Tenant, choose unit 101 again (Rich) | Due day field is hidden; the unit's due date is shown read-only |  |
-| 3.4 | Add Rich | Rich inherits the 5th |  |
+| 3.1 | Add Tenant, choose vacant unit 101 | **Move-in Date** field (mm/dd/yyyy) is shown and required |  |
+| 3.2 | Add Sophia with move-in date `12/14/2026` | Unit becomes Occupied; due date is the 14th; **Next Due is January 14, 2027** |  |
+| 3.3 | Add Tenant, choose unit 101 again (Rich) | Move-in field is hidden; the unit's due date is shown read-only |  |
+| 3.4 | Add Rich | Rich inherits the 14th |  |
 | 3.5 | Direct API: add a third tenant to unit 101 with `"dueDay":20` | Due day is ignored; still the 5th |  |
 | 3.6 | Edit Rich: change due day to `10` (note "changes the due date for all tenants" is shown) | Sophia's due date also becomes the 10th |  |
 
 ## T4 - Payments: advance and shared status
 | # | Steps | Expected | Result |
 |---|---|---|---|
-| 4.1 | Mark unit 101 as paid for the first time | Dialog says "Record Advance Payment" of P5,000 |  |
+| 4.1 | Mark unit 101 as paid for the first time | Dialog says "Record Advance Payment" of P5,000 and that the next due date **stays** (January 14, 2027) |  |
+| 4.1a | After the advance, look at Rent & Payments | Status Paid; **Next Due is unchanged**; payment history shows Covered Date = the move-in date |  |
+| 4.1b | When the next due date arrives | Button changes from "Record Advance" to **"Mark as Paid"**; paying moves Next Due one month ahead (February 14, 2027) |  |
 | 4.2 | Open Payment History | One row: type **Advance**, amount **P5,000** for rent P5,000 |  |
 | 4.3 | Check Sophia and Rich | Both show **Paid** with the same due date |  |
 | 4.4 | Add a third tenant to the paid unit | Shown as Paid until the same due date; no new payment row |  |
 | 4.5 | Try to mark the paid unit as paid again (API or second tab) | Rejected: "already paid until ..." |  |
 | 4.6 | Pay again after the due date | Type **Monthly** |  |
-| 4.7 | Unit whose due date is today | Status **Pending**; the day after, **Overdue** |  |
+| 4.7 | Unit whose due date is today (advance already paid) | Status **Pending**; the day after, **Overdue** |  |
+| 4.8 | Move-in date is in the past, advance not recorded | Status **Overdue**; balance = advance + each monthly rent already due |  |
+| 4.9 | Move-in date is today or in the future, advance not recorded | Status **Pending**, balance P0 |  |
+| 4.10 | Record the advance of an overdue unit | Next Due unchanged; status becomes Paid if Next Due is still ahead, otherwise stays Overdue for the remaining rent |  |
 
 ## T5 - Branded emails
 | # | Steps | Expected | Result |
 |---|---|---|---|
-| 5.1 | First payment (advance) on a unit with 2 tenants | **Both** tenants get a Welcome email: unit number, amount received, covered due date, next due date, profile link |  |
+| 5.1 | First payment (advance) on a unit with 2 tenants | **Both** tenants get a Welcome email: unit number, amount received, covered date, next due date, profile link |  |
 | 5.2 | Add a tenant to the already-paid unit | New tenant gets a Welcome email stating the unit is already paid, their due date, profile link; it does NOT say they paid |  |
 | 5.3 | Add a tenant to a unit with no payment yet | No email now; they receive the welcome when the first payment is recorded |  |
 | 5.4 | Second payment on the unit | Each tenant gets a **receipt** with the profile link |  |
@@ -84,14 +89,65 @@ Use two tenants with real email addresses you can open (for the email tests).
 |---|---|---|---|
 | 9.1 | Delete Sophia | She leaves the Tenants list |  |
 | 9.2 | Unit details > Tenant History | Sophia appears with contact, moved-in and moved-out dates and her unit's payments during her stay |  |
+| 9.2a | Add a first tenant with a move-in date later than today, then delete them | History shows the **move-in date you entered**, not the day you added them |  |
 | 9.3 | Delete the last tenant | Unit becomes Vacant; due date and Paid status are cleared |  |
 | 9.4 | Add a new first tenant and pay | The new first payment is an **Advance** again |  |
 
 ## T10 - Delete confirmation for overdue tenants
 | # | Steps | Expected | Result |
 |---|---|---|---|
-| 10.1 | Delete a tenant whose unit is Overdue | Dialog: "This tenant is overdue / has an outstanding balance. Are you sure you want to delete this tenant?" with the balance |  |
-| 10.2 | Delete a tenant of a Paid unit | Normal confirmation |  |
+| 10.1 | Delete a tenant whose unit is Overdue | Dialog: "[name] has an outstanding/unpaid balance. Are you sure you want to delete them? They will be removed from the tenant list and saved in the unit's tenant history." |  |
+| 10.2 | Delete a tenant of a Paid unit | "Delete [name]? They will be removed from the tenant list and saved in the unit's tenant history." |  |
+| 10.3 | Tick several tenants (none with a balance), Delete Selected | One dialog: "Delete [name], [name]? They will be removed ..." |  |
+| 10.4 | Tick several tenants, some with a balance | First dialog lists only the tenants WITHOUT a balance; then a second dialog lists those WITH a balance |  |
+| 10.5 | Cancel the first dialog | Those tenants stay; the second dialog still appears for the tenants with a balance |  |
+| 10.6 | Confirm both | All confirmed tenants leave the list and appear in their unit's tenant history; a unit that loses its last tenant becomes Vacant |  |
+
+## T10b - Dashboard months and early advance (QA Part II)
+
+| # | Step | Expected | Pass |
+|---|---|---|---|
+| 10b.1 | Open the Dashboard | No "Remaining / Uncollected" card; 8 cards |  |
+| 10b.2 | Add a tenant with a move-in date next month, open the Dashboard | That unit is NOT in Occupied, Pending or Expected Rent (it counts once that month arrives) |  |
+| 10b.3 | The heading "Overview for [Month Year]" | Plain text, not clickable |  |
+| 10b.6 | Add a tenant with a move-in date later than today, click Record Advance | Dialog says the move-in date will become today and shows the new next due date |  |
+| 10b.7 | Confirm it | Move-in date = today; due day = today's day; Next Due = one month after today; unit is Paid and counts in this month's Expected Rent and Collected |  |
+| 10b.8 | Delete that tenant the same day | Tenant History shows today to today (not the old future date) |  |
+| 10b.9 | Open a vacant unit that had a tenant | No unit-level "Payment History" section; the payment appears only inside the tenant's history |  |
+| 10b.10 | Move a new tenant into that unit | Its Payment History starts empty (the old tenant's payments are not repeated) |  |
+
+## T10c - Unit details and deposit
+
+| # | Step | Expected | Pass |
+|---|---|---|---|
+| 10c.1 | Add Unit | Floors says "(1 to 10)" and rejects 0; Floors, Bedrooms, Bathrooms are required |  |
+| 10c.2 | Add Unit | Dropdowns: "Does this unit have a sink?", "...laundry area?", "Does this unit require a 1-month deposit?" (Yes/No) |  |
+| 10c.3 | Save the unit, open its details | Sink, Laundry Area and 1-Month Deposit are shown |  |
+| 10c.4 | Add Tenant to a vacant unit that requires a deposit | First-tenant hint reads "This is the first tenant for this unit..."; a Deposit Amount appears, filled with the unit's rent |  |
+| 10c.5 | Add Tenant to a vacant unit that does NOT require a deposit | No deposit field |  |
+| 10c.6 | Add a second tenant to the deposit unit | No input; the unit's deposit is shown read-only |  |
+| 10c.7 | Rent & Payments, that unit (advance NOT recorded yet) | Deposit column shows the amount + Unpaid; buttons: Record Advance, Edit Rent. **No Record Deposit button yet** |  |
+| 10c.7a | Record the advance | The **Record Deposit** button now appears, right after the payment button |  |
+| 10c.8 | Click Record Deposit and confirm | Deposit shows Paid; a "Deposit" row appears in Payment History (no covered date); tenants get a receipt email |  |
+| 10c.9 | Check the Dashboard and the due date | Unchanged: the deposit is not rent |  |
+| 10c.10 | Open each tenant (Tenants page) and the tenant's email link | Deposit amount and status shown for every tenant of the unit |  |
+| 10c.11 | Payment History page | Footer shows "Total rent" and "Deposits" separately |  |
+| 10c.12 | Try to record the deposit twice | Blocked (button gone; server also refuses) |  |
+| 10c.13 | Delete ONE of two tenants of the unit | The remaining tenant still sees the deposit (amount and status) |  |
+| 10c.14 | Delete the last tenant | Unit becomes Vacant and its deposit is cleared. Nothing about refunds is shown anywhere |  |
+
+## T10d - Account menu and forgot password (QA Part III)
+
+| # | Step | Expected | Pass |
+|---|---|---|---|
+| 10d.1 | Look at the top bar | Tabs: Dashboard, Units, Tenants, Rent & Payments, Payment History, then ONE "Account" button. No Change Email / Change Password / Log out buttons next to the tabs |  |
+| 10d.2 | Click Account | A dropdown lists Change Email, Change Password, Log out. Click outside or press Esc to close it |  |
+| 10d.3 | Open Change Password, click outside the window, press Esc | The window stays open. It closes only with the X or Cancel |  |
+| 10d.4 | Change Password > Forgot password? > Send Code | A 6-digit code arrives at the landlord email; no need to log out or type the email |  |
+| 10d.5 | Enter the code and a new password | "Password reset. You are still logged in."; the next page works without logging in again |  |
+| 10d.6 | Change Email > Forgot password? and finish the reset | You return to the Change Email window and can continue with the new password |  |
+| 10d.7 | Payment History (page, unit details, tenant profile) and the welcome / receipt emails | The column / label says "Covered date" (not "Covered due date") |  |
+| 10d.8 | On a phone, open the menu (hamburger) then Account | The three items are listed inside the menu |  |
 
 ## T11 - Password
 | # | Steps | Expected | Result |
