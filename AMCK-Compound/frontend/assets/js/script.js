@@ -134,13 +134,16 @@
       '<div class="modal-head"><h2 id="modal-title">' + esc(options.title) + '</h2>' +
       '<button type="button" class="icon-btn" data-close-modal aria-label="Close">&times;</button></div>' +
       '<div class="modal-body">' + options.body + '</div></div>';
+    // A persistent window (password / email forms) only closes with the X, Cancel or when it is done.
+    // So clicking back on the page (for example after using a screenshot tool) or pressing Esc does not close it.
     overlay.addEventListener('mousedown', function (e) {
-      if (e.target === overlay) closeModal();
+      if (e.target === overlay && !options.persistent) closeModal();
     });
     activeModal = {
       overlay: overlay,
       returnFocus: document.activeElement,
-      onClose: options.onClose
+      onClose: options.onClose,
+      persistent: Boolean(options.persistent)
     };
     document.body.appendChild(overlay);
     document.body.classList.add('modal-open');
@@ -202,7 +205,7 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeModal();
+    if (e.key === 'Escape' && !(activeModal && activeModal.persistent)) closeModal();
   });
 
   /* ------------------------------------------------------------------
@@ -219,9 +222,15 @@
       NAV_ITEMS.map(function (item) {
         return '<a href="' + item[0] + '"' + (item[2] === page ? ' class="active" aria-current="page"' : '') + '>' + esc(item[1]) + '</a>';
       }).join('') +
-      '<button type="button" class="btn btn-light btn-sm" id="email-btn">Change Email</button>' +
-      '<button type="button" class="btn btn-light btn-sm" id="password-btn">Change Password</button>' +
-      '<button type="button" class="btn btn-light btn-sm" id="logout-btn">Log out</button>' +
+      '<div class="account-menu">' +
+      '<button type="button" class="account-btn" id="account-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="account-list">' +
+      '<span class="account-avatar" aria-hidden="true">A</span>Account<span class="account-caret" aria-hidden="true">&#9662;</span></button>' +
+      '<div class="account-list" id="account-list" role="menu" hidden>' +
+      '<button type="button" role="menuitem" id="email-btn">Change Email</button>' +
+      '<button type="button" role="menuitem" id="password-btn">Change Password</button>' +
+      '<hr>' +
+      '<button type="button" role="menuitem" id="logout-btn" class="account-danger">Log out</button>' +
+      '</div></div>' +
       '</nav></div>';
 
     const toggle = host.querySelector('.nav-toggle');
@@ -231,21 +240,121 @@
       toggle.setAttribute('aria-expanded', String(open));
     });
 
-    host.querySelector('#email-btn').addEventListener('click', openChangeEmail);
-    host.querySelector('#password-btn').addEventListener('click', openChangePassword);
+    // Account dropdown: Change Email, Change Password, Log out
+    const accountBtn = host.querySelector('#account-btn');
+    const accountList = host.querySelector('#account-list');
+    function setAccountMenu(open) {
+      accountList.hidden = !open;
+      accountBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    accountBtn.addEventListener('click', function () {
+      setAccountMenu(accountList.hidden);
+    });
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.account-menu')) setAccountMenu(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') setAccountMenu(false);
+    });
+    function chooseAccountItem(action) {
+      setAccountMenu(false);
+      accountBtn.focus();   // the window returns focus here when it closes
+      action();
+    }
+    host.querySelector('#email-btn').addEventListener('click', function () { chooseAccountItem(openChangeEmail); });
+    host.querySelector('#password-btn').addEventListener('click', function () { chooseAccountItem(openChangePassword); });
     host.querySelector('#logout-btn').addEventListener('click', async function () {
       await Api.logout();
       window.location.reload();
     });
   }
 
+  /* ---- Forgot password while logged in (from Change Password / Change Email) ----
+   * A 6-digit code is emailed to the saved landlord email. The landlord stays logged in. */
+  function openForgotPassword(onDone) {
+    const body = openModal({
+      title: 'Forgot Password',
+      persistent: true,
+      body:
+        '<form id="fp-send-form" class="form" novalidate>' +
+        '<p class="modal-text">We will email a 6-digit code to the landlord email saved for this account. ' +
+        'It expires in 10 minutes. You do not need to log out.</p>' +
+        '<p class="form-error" role="alert" hidden></p>' +
+        '<div class="modal-actions">' +
+        '<button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>' +
+        '<button type="submit" class="btn btn-primary">Send Code</button></div></form>'
+    });
+    const form = body.querySelector('#fp-send-form');
+    bindForm(form, async function () {
+      hideFormError(form);
+      try {
+        const result = await Api.forgotPassword('');
+        closeModal();
+        openResetWithCode(result.emailHint || '', onDone);
+      } catch (error) {
+        showFormError(form, error.message);
+      }
+    });
+  }
+
+  function openResetWithCode(emailHint, onDone) {
+    const body = openModal({
+      title: 'Enter the Code',
+      persistent: true,
+      body:
+        '<form id="fp-reset-form" class="form" novalidate>' +
+        '<p class="modal-text">We sent a 6-digit code to ' +
+        (emailHint ? '<strong>' + esc(emailHint) + '</strong>' : 'the landlord email') + '. It expires in 10 minutes.</p>' +
+        '<label class="field"><span>6-digit code</span>' +
+        '<input id="fp-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>' +
+        '<label class="field"><span>New password (at least 8 characters)</span>' +
+        '<input id="fp-new" type="password" autocomplete="new-password" minlength="8" required></label>' +
+        '<label class="field"><span>Confirm new password</span>' +
+        '<input id="fp-confirm" type="password" autocomplete="new-password" minlength="8" required></label>' +
+        '<button type="button" class="link-btn" data-fp-resend>Send a new code</button>' +
+        '<p class="form-error" role="alert" hidden></p>' +
+        '<div class="modal-actions">' +
+        '<button type="button" class="btn btn-ghost" data-close-modal>Cancel</button>' +
+        '<button type="submit" class="btn btn-primary">Reset Password</button></div></form>'
+    });
+    const form = body.querySelector('#fp-reset-form');
+    body.querySelector('[data-fp-resend]').addEventListener('click', async function () {
+      hideFormError(form);
+      try {
+        await Api.forgotPassword('');
+        toast('If you asked for a code in the last minute, wait a little, then try again.');
+      } catch (error) {
+        showFormError(form, error.message);
+      }
+    });
+    bindForm(form, async function () {
+      hideFormError(form);
+      const code = form.querySelector('#fp-code').value.trim();
+      const next = form.querySelector('#fp-new').value;
+      const confirm = form.querySelector('#fp-confirm').value;
+      if (!/^\d{6}$/.test(code)) return showFormError(form, 'Enter the 6-digit code.');
+      if (next.length < 8) return showFormError(form, 'New password must be at least 8 characters.');
+      if (next !== confirm) return showFormError(form, 'New password and confirmation do not match.');
+      try {
+        await Api.resetPassword('', code, next, confirm);
+        closeModal();
+        toast('Password reset. You are still logged in.');
+        if (onDone) onDone();
+      } catch (error) {
+        showFormError(form, error.message);
+      }
+    });
+  }
+
   function openChangeEmail() {
     const body = openModal({
       title: 'Change Email',
+      persistent: true,
       body:
         '<form id="email-form" class="form" novalidate>' +
         '<label class="field"><span>Current password</span>' +
-        '<input id="em-password" type="password" autocomplete="current-password" required></label>' +
+        '<input id="em-password" type="password" autocomplete="current-password" required>' +
+        '<button type="button" class="link-btn" data-forgot>Forgot password?</button></label>' +
         '<label class="field"><span>New email address</span>' +
         '<input id="em-new" type="email" autocomplete="email" maxlength="120" required>' +
         '<small>A 6-digit code will be sent to this address.</small></label>' +
@@ -255,6 +364,11 @@
         '<button type="submit" class="btn btn-primary">Send Code</button></div></form>'
     });
     const form = body.querySelector('#email-form');
+    body.querySelector('[data-forgot]').addEventListener('click', function () {
+      closeModal();
+      // After resetting the password, go straight back to changing the email.
+      openForgotPassword(openChangeEmail);
+    });
     bindForm(form, async function () {
       hideFormError(form);
       const password = form.querySelector('#em-password').value;
@@ -273,6 +387,7 @@
   function openConfirmEmailChange(changeToken, newEmail) {
     const body = openModal({
       title: 'Enter the Code',
+      persistent: true,
       body:
         '<form id="email-code-form" class="form" novalidate>' +
         '<p class="modal-text">We sent a 6-digit code to <strong>' + esc(newEmail) + '</strong>. It expires in 10 minutes.</p>' +
@@ -301,10 +416,12 @@
   function openChangePassword() {
     const body = openModal({
       title: 'Change Password',
+      persistent: true,
       body:
         '<form id="password-form" class="form" novalidate>' +
         '<label class="field"><span>Current password</span>' +
-        '<input id="pw-current" type="password" autocomplete="current-password" required></label>' +
+        '<input id="pw-current" type="password" autocomplete="current-password" required>' +
+        '<button type="button" class="link-btn" data-forgot>Forgot password?</button></label>' +
         '<label class="field"><span>New password (at least 8 characters)</span>' +
         '<input id="pw-new" type="password" autocomplete="new-password" minlength="8" required></label>' +
         '<label class="field"><span>Confirm new password</span>' +
@@ -315,6 +432,10 @@
         '<button type="submit" class="btn btn-primary">Change Password</button></div></form>'
     });
     const form = body.querySelector('#password-form');
+    body.querySelector('[data-forgot]').addEventListener('click', function () {
+      closeModal();
+      openForgotPassword();
+    });
     bindForm(form, async function () {
       hideFormError(form);
       const current = form.querySelector('#pw-current').value;
@@ -680,7 +801,7 @@
 
   function paymentsTable(payments) {
     return (
-      '<div class="table-wrap"><table><thead><tr><th>Date Paid</th><th>Type</th><th>Covered Due Date</th><th class="num">Amount</th></tr></thead><tbody>' +
+      '<div class="table-wrap"><table><thead><tr><th>Date Paid</th><th>Type</th><th>Covered Date</th><th class="num">Amount</th></tr></thead><tbody>' +
       payments.map(function (p) {
         return '<tr><td>' + fmtDate(p.paidOn) + '</td><td>' + typeBadge(p.paymentType) + '</td><td>' +
           (p.paymentType === 'deposit' ? '-' : fmtDate(p.dueDate)) +
@@ -1658,7 +1779,7 @@
       const rentTotal = rentRows.reduce(function (sum, p) { return sum + Number(p.amount); }, 0);
       const depositTotal = depositRows.reduce(function (sum, p) { return sum + Number(p.amount); }, 0);
       list.innerHTML =
-        '<div class="table-wrap"><table><thead><tr><th>Date Paid</th><th>Unit</th><th>Tenants</th><th>Type</th><th>Covered Due Date</th><th class="num">Amount</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table><thead><tr><th>Date Paid</th><th>Unit</th><th>Tenants</th><th>Type</th><th>Covered Date</th><th class="num">Amount</th></tr></thead><tbody>' +
         rows.map(function (p) {
           return '<tr><td>' + fmtDate(p.paidOn) + '</td><td>Unit ' + esc(p.unitNumber) + '</td><td>' +
             (p.tenants ? esc(p.tenants) : '<span class="muted">No tenant</span>') + '</td><td>' + typeBadge(p.paymentType) + '</td><td>' +
