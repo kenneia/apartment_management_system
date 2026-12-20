@@ -4,11 +4,11 @@ declare(strict_types=1);
 require_once __DIR__ . '/../config/db.php';
 
 const MAX_IMAGES_PER_UNIT = 10;
-const MAX_IMAGE_BYTES = 2097152;   // 2 MB hard limit on the server (the browser sends ~300 KB)
+const MAX_IMAGE_BYTES = 2097152; // 2 MB hard limit on the server (the browser sends ~300 KB)
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-/* ---------- GET ?id=  : return the picture itself. PUBLIC, so <img> tags and the share page work. ---------- */
+/* ---------- GET ?id= : return the picture itself. PUBLIC, so <img> tags and the share page work. ---------- */
 if ($method === 'GET' && !empty($_GET['id'])) {
     $stmt = $pdo->prepare('SELECT image, mime_type FROM unit_images WHERE id = :id');
     $stmt->execute(['id' => (string)$_GET['id']]);
@@ -102,7 +102,9 @@ if ($method === 'POST') {
         $ins->bindValue(':mime', $mime);
         $ins->bindValue(':sort', (int)$info[1] + 1, PDO::PARAM_INT);
         $ins->execute();
-        fclose($stream);
+        if (is_resource($stream)) {
+            fclose($stream);
+        }
 
         $pdo->commit();
     } catch (Throwable $e) {
@@ -128,7 +130,7 @@ if ($method === 'DELETE') {
     sendJson(['deleted' => $del->rowCount()]);
 }
 
-/* ---------- PUT : change the order  {unitId, order: [imageId, ...]} ---------- */
+/* ---------- PUT : change the order {unitId, order: [imageId, ...]} ---------- */
 if ($method === 'PUT' || $method === 'PATCH') {
     $data = readJsonInput();
     $unitId = (string)($data['unitId'] ?? '');
