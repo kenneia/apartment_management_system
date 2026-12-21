@@ -641,13 +641,15 @@
 
     host.innerHTML =
       '<div class="picker">' +
-      '<div class="picker-top"><label class="btn btn-light btn-sm picker-add">Add pictures' +
-      '<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>' +
+      '<div class="picker-top"><button type="button" class="btn btn-primary btn-sm picker-add">+ Add Pictures</button>' +
+      '<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>' +
       '<span class="muted picker-count"></span></div>' +
       '<p class="form-error picker-error" role="alert" hidden></p>' +
       '<div class="thumb-grid"></div></div>';
 
     const input = host.querySelector('input[type="file"]');
+    const addBtn = host.querySelector('.picker-add');
+    addBtn.addEventListener('click', function () { input.click(); });
     const grid = host.querySelector('.thumb-grid');
     const countEl = host.querySelector('.picker-count');
     const errEl = host.querySelector('.picker-error');
