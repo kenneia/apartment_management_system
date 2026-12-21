@@ -229,10 +229,6 @@ h2 {
   gap: 6px;
 }
 
-.stat-card.is-alert {
-  border-left-color: #d6334f;
-}
-
 .stat-label {
   font-size: 0.85rem;
   font-weight: 500;
@@ -245,9 +241,17 @@ h2 {
   color: var(--pink-700);
 }
 
-.stat-card.is-alert .stat-value {
-  color: var(--red);
-}
+/* Dashboard card colours: gray when empty, otherwise blue / yellow / red / green */
+.stat-card.tone-gray   { background: #f1f1f1; border-left-color: #b5b5b5; }
+.stat-card.tone-gray .stat-value { color: #8a8a8a; }
+.stat-card.tone-blue   { background: #e8f1ff; border-left-color: #2f6fd6; }
+.stat-card.tone-blue .stat-value { color: #1f4fa3; }
+.stat-card.tone-yellow { background: #fff6d6; border-left-color: #e0a800; }
+.stat-card.tone-yellow .stat-value { color: #8a6500; }
+.stat-card.tone-red    { background: #ffe4e8; border-left-color: #d6334f; }
+.stat-card.tone-red .stat-value { color: #c62f4d; }
+.stat-card.tone-green  { background: #e6f8ee; border-left-color: #1f8f55; }
+.stat-card.tone-green .stat-value { color: #1f8f55; }
 
 .toolbar {
   display: flex;
