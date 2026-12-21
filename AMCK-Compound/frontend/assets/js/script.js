@@ -1036,19 +1036,21 @@
       const stats = dash.stats;
       subtitle.textContent = 'Overview for ' + monthLabel(dash.month);
 
+      // [label, shown value, raw number, colour]. A card with nothing in it (0) is gray.
       const cards = [
-        ['Total Units', stats.total, false],
-        ['Occupied Units', stats.occupied, false],
-        ['Vacant Units', stats.vacant, false],
-        ['Paid Units', stats.paid, false],
-        ['Pending Units', stats.pending, false],
-        ['Overdue', stats.overdue, stats.overdue > 0],
-        ['Expected Rent', money(stats.expected), false],
-        ['Collected This Month', money(stats.collected), false]
+        ['Total Units', stats.total, stats.total, 'blue'],
+        ['Occupied Units', stats.occupied, stats.occupied, 'blue'],
+        ['Vacant Units', stats.vacant, stats.vacant, 'blue'],
+        ['Paid Units', stats.paid, stats.paid, 'blue'],
+        ['Pending Units', stats.pending, stats.pending, 'yellow'],
+        ['Overdue', stats.overdue, stats.overdue, 'red'],
+        ['Expected Rent', money(stats.expected), stats.expected, 'green'],
+        ['Collected This Month', money(stats.collected), stats.collected, 'green']
       ];
 
       grid.innerHTML = cards.map(function (c) {
-        return '<article class="stat-card' + (c[2] ? ' is-alert' : '') + '"><span class="stat-label">' +
+        const tone = Number(c[2]) > 0 ? c[3] : 'gray';
+        return '<article class="stat-card tone-' + tone + '"><span class="stat-label">' +
           esc(c[0]) + '</span><strong class="stat-value">' + esc(c[1]) + '</strong></article>';
       }).join('');
 
